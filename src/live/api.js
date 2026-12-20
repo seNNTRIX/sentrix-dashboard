@@ -1,4 +1,24 @@
 const messages = {
+ INCIDENT_NOT_FOUND:"이 환경에서 장애 기록을 찾지 못했습니다.",
+ ANALYSIS_JOB_NOT_FOUND:"이 기록의 분석 작업을 찾지 못했습니다.",
+ IDEMPOTENCY_CONFLICT:"같은 요청 키로 다른 내용이 전송됐습니다.",
+ ACTIVE_ANALYSIS_JOB_EXISTS:"이미 대기하거나 실행 중인 분석 작업이 있습니다. 기존 작업을 확인하거나 취소하세요.",
+ INCIDENT_RESOLVED:"종료된 기록은 다시 연 뒤 분석을 요청하세요.",
+ TEMPO_NOT_CONFIGURED:'Tempo 연결 설정을 먼저 저장하세요.',
+ TEMPO_TIMEOUT:'Tempo 응답 시간이 초과됐습니다.',
+ TEMPO_HTTP_ERROR:'Tempo가 조회를 거부했습니다. 연결 설정과 서버 상태를 확인하세요.',
+ TEMPO_UNAVAILABLE:'Tempo에 연결할 수 없습니다.',
+ INVALID_TEMPO_RESPONSE:'Tempo 응답 형식이 올바르지 않습니다.',
+ TRACE_NOT_FOUND:'이 환경에서 해당 트레이스를 찾지 못했습니다. 보관 기간이나 수집 상태를 확인하세요.',
+ TRACE_TOO_LARGE:'트레이스가 표시 가능한 5,000개 구간을 초과했습니다.',
+
+ LOKI_NOT_CONFIGURED:'Loki 연결 설정을 먼저 저장하세요.',
+ LOKI_TIMEOUT:'Loki 응답 시간이 초과됐습니다.',
+ LOKI_HTTP_ERROR:'Loki가 조회를 거부했습니다. 연결 설정과 서버 상태를 확인하세요.',
+ LOKI_UNAVAILABLE:'Loki에 연결할 수 없습니다.',
+ LOKI_QUERY_FAILED:'Loki가 로그를 검색하지 못했습니다. 수집 설정을 확인하세요.',
+ INVALID_LOKI_RESPONSE:'Loki 응답 형식이 올바르지 않습니다.',
+
  PROMETHEUS_NOT_CONFIGURED: 'Prometheus 연결 설정을 먼저 저장하세요.',
  TARGET_NOT_ALLOWED: '서버에서 허용하지 않은 주소입니다. 연결 설정을 확인하세요.',
  PROMETHEUS_TIMEOUT: 'Prometheus 응답 시간이 초과됐습니다.',
@@ -17,14 +37,14 @@ export class ApiError extends Error {
  constructor(message, status, code) { super(message); this.status = status; this.code = code; }
 }
 
-export async function request(path, { method = 'GET', body, signal } = {}) {
+export async function request(path, { method = 'GET', body, signal, timeoutMs = 20000 } = {}) {
  const controller = new AbortController();
  const cancel = () => controller.abort();
  signal?.addEventListener('abort', cancel, { once: true });
  if (signal?.aborted) cancel();
- const timer = setTimeout(cancel, 20000);
+ const timer = setTimeout(cancel, timeoutMs);
  try {
-  const response = await fetch(`/api/v1${path}`, { method, signal: controller.signal,
+  const response = await fetch(path === "/actuator/health" ? path : `/api/v1${path}`, { method, signal: controller.signal,
    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
    body: body === undefined ? undefined : JSON.stringify(body) });
   const json = await response.json().catch(() => null);
